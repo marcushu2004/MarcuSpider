@@ -265,5 +265,33 @@ def main(argv=None):
     return 0
 
 
+def _dump_crash():
+    """pythonw 无控制台，异常必须落盘，否则窗口会静默消失。"""
+    import tempfile
+    import traceback
+    log = os.path.join(tempfile.gettempdir(), "marcospider_live_hint.log")
+    try:
+        with open(log, "a", encoding="utf-8") as f:
+            f.write("\n==== {0} ====\n".format(time.strftime("%Y-%m-%d %H:%M:%S")))
+            traceback.print_exc(file=f)
+    except Exception:
+        pass
+    return log
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        _code = main()
+    except SystemExit:
+        raise
+    except BaseException:
+        _log = _dump_crash()
+        try:
+            import tkinter.messagebox as _mb
+            _mb.showerror(
+                "实时建议悬浮窗启动失败",
+                "异常信息已写入日志：\n{0}\n\n请把该文件内容反馈给开发者。".format(_log))
+        except Exception:
+            pass
+        raise SystemExit(1)
+    sys.exit(_code)

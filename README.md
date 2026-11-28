@@ -212,6 +212,47 @@ python -m marcospider.cli --load board.json --hint
 
 ---
 
+### 6.2 实时建议悬浮窗（`tools/live_hint.py`）
+
+纸牌开着的时候，悬浮窗每 0.8 秒读一次真实牌局，牌面一变就用求解器重算下一步，把「第几列搬到第几列」贴在最上层。
+**只读，不会点你的牌**，动作仍由你手动执行。
+
+**依赖**
+
+```powershell
+py -m pip install uiautomation comtypes pygetwindow
+```
+
+**启动**
+
+- 双击 `start_live_hint.bat`：自动找纸牌窗口
+- 指定进程：`start_live_hint.bat --pid 1234`
+- 命令行：`py tools\live_hint.py --pid 1234 --interval 0.5 --log run.log`
+
+悬浮窗按钮：`暂停` / `立即重算` / `关闭`。
+
+**双击 bat 只有黑窗、悬浮窗没出现？**
+
+启动器分四步：找解释器 → 查依赖 → 校验工程模块 → 启动窗口。任何一步失败都会把原因打在黑窗里并停住，不再静默消失。
+
+| 黑窗提示 | 处理 |
+|---|---|
+| `[x] 没找到可用的 Python` | 装 Python 3.11+ 并勾选 `py launcher`；或到 Windows 设置 › 应用 › 高级应用设置 › 应用执行别名，关掉 `python.exe` / `python3.exe`（0 字节存根会挡住真实 python） |
+| `[x] 该路径不可用（疑似占位文件）` | 同上，关掉应用执行别名 |
+| `[x] 缺少依赖` | 按提示执行 `"<解释器路径>" -m pip install uiautomation comtypes pygetwindow` |
+| `[x] 工程模块导入失败` | 按黑窗里打印的 traceback 处理；确认是完整克隆，`marcospider/` 在 bat 同级目录 |
+| 窗口起来又秒退 | 看 `%TEMP%\marcospider_live_hint.log` 和 `%TEMP%\marcospider_live_hint.err` |
+| 自检通过但窗口没出现 | 确认纸牌窗口标题含 `Solitaire`，或用 `--pid` 指定进程号 |
+
+只做环境自检、不启动窗口：
+
+```bat
+set LIVE_HINT_CHECK_ONLY=1
+start_live_hint.bat
+```
+
+---
+
 ## 7. 自动对局与基准
 
 ```powershell

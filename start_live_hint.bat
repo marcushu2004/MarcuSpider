@@ -1,10 +1,129 @@
 @echo off
-rem å¯åŠ¨èœ˜è››çº¸ç‰Œå®žæ—¶å»ºè®®æ‚¬æµ®çª—ï¼ˆåªè¯»æ¨¡å¼ï¼Œä¸ä¼šåŠ¨ä½ çš„ç‰Œï¼‰
-rem ç”¨æ³•ï¼šstart_live_hint.bat            è‡ªåŠ¨æ‰¾çº¸ç‰Œçª—å£
-rem       start_live_hint.bat --pid 1234  æŒ‡å®šçª—å£è¿›ç¨‹
+setlocal EnableExtensions EnableDelayedExpansion
+rem ============================================================
+rem Ö©ÖëÖ½ÅÆÊµÊ±½¨ÒéÐü¸¡´°Æô¶¯Æ÷£¨Ö»¶Á£¬¾ø²»µã»÷ÅÆ×À£©
+rem
+rem ÓÃ·¨£º
+rem   start_live_hint.bat                 ×Ô¶¯ÕÒÖ½ÅÆ´°¿Ú
+rem   start_live_hint.bat --pid 1234      Ö¸¶¨´°¿Ú½ø³Ì
+rem   start_live_hint.bat --interval 0.5  ¸ÄÂÖÑ¯¼ä¸ô
+rem
+rem Ö»×ö»·¾³×Ô¼ì²»Æô¶¯´°¿Ú£º
+rem   set LIVE_HINT_CHECK_ONLY=1  È»ºóÔËÐÐ±¾ bat
+rem ============================================================
+
 cd /d "%~dp0"
-set PY=
-for %%p in (pythonw.exe) do if not defined PY set PY=%%~$PATH:p
-if not defined PY set PY=pythonw.exe
-if not exist "%PY%" set PY=python.exe
-start "" "%PY%" "tools\live_hint.py" %*
+
+set "PYEXE="
+set "PYWEXE="
+set "ERRLOG=%TEMP%\marcospider_live_hint.err"
+
+echo [1/4] ²éÕÒ¿ÉÓÃµÄ Python ½âÊÍÆ÷ ...
+
+rem --- ºòÑ¡Ò»£ºpy Æô¶¯Æ÷£¨¹Ù·½°²×°Ä¬ÈÏ´ø£¬×î¿É¿¿£© ---
+py -3 -c "import sys" >nul 2>nul
+if not errorlevel 1 (
+    for /f "delims=" %%i in ('py -3 -c "import sys;print(sys.executable)" 2^>nul') do set "PYEXE=%%i"
+)
+
+rem --- ºòÑ¡¶þ£º³£¼ûµÄ°´ÓÃ»§°²×°Ä¿Â¼£¬È¡°æ±¾ºÅ×î¸ßµÄ ---
+if not defined PYEXE (
+    for /f "delims=" %%d in ('dir /b /ad /o-n "%LOCALAPPDATA%\Programs\Python\Python3*" 2^>nul') do (
+        if not defined PYEXE if exist "%LOCALAPPDATA%\Programs\Python\%%d\python.exe" set "PYEXE=%LOCALAPPDATA%\Programs\Python\%%d\python.exe"
+    )
+)
+
+rem --- ºòÑ¡Èý£ºPATH ÖÐµÄ python£¬ÅÅ³ý WindowsApps ÏÂµÄ 0 ×Ö½Ú´æ¸ù ---
+if not defined PYEXE (
+    for /f "delims=" %%i in ('where python 2^>nul') do (
+        if not defined PYEXE (
+            echo.%%i | find /i "WindowsApps" >nul || set "PYEXE=%%i"
+        )
+    )
+)
+
+if not defined PYEXE (
+    echo.
+    echo [x] Ã»ÕÒµ½¿ÉÓÃµÄ Python¡£
+    echo     ÇëÏÈ°²×° Python 3.11+£¨°²×°Ê±¹´Ñ¡ "Add python.exe to PATH" ºÍ "py launcher"£©£¬
+    echo     »ò¹Ø±Õ Windows ÉèÖÃ - Ó¦ÓÃÖ´ÐÐ±ðÃûÀïµÄ python.exe / python3.exe¡£
+    echo.
+    pause
+    exit /b 1
+)
+
+rem ÅÅ³ý 0 ×Ö½ÚÕ¼Î»ÎÄ¼þ£¨WindowsApps ´æ¸ùµÄµäÐÍÌØÕ÷£©
+for %%F in ("%PYEXE%") do (
+    if %%~zF LSS 10000 (
+        echo [x] ¸ÃÂ·¾¶²»¿ÉÓÃ£¨ÒÉËÆÕ¼Î»ÎÄ¼þ£©: %PYEXE%
+        echo     ÇëÔÚ Windows ÉèÖÃÀï¹Ø±Õ python.exe µÄÓ¦ÓÃÖ´ÐÐ±ðÃûºóÖØÊÔ¡£
+        pause
+        exit /b 1
+    )
+)
+
+echo     Ê¹ÓÃ½âÊÍÆ÷: %PYEXE%
+
+rem --- ¶ÔÓ¦µÄ pythonw.exe£¨Í¬Ä¿Â¼£©£¬ÓÃÓÚÎÞ¿ØÖÆÌ¨Æô¶¯ ---
+set "PYWEXE=%PYEXE:python.exe=pythonw.exe%"
+if not exist "%PYWEXE%" set "PYWEXE="
+
+echo [2/4] ¼ì²éÒÀÀµ ...
+"%PYEXE%" -c "import uiautomation, comtypes, pygetwindow" >nul 2>nul
+if errorlevel 1 (
+    echo.
+    echo [x] È±ÉÙÒÀÀµ£ºuiautomation / comtypes / pygetwindow
+    echo     ÇëÖ´ÐÐÏÂÃæµÄÃüÁî°²×°ºóÖØÊÔ£º
+    echo.
+    echo     "%PYEXE%" -m pip install uiautomation comtypes pygetwindow
+    echo.
+    pause
+    exit /b 1
+)
+
+echo [3/4] ¼ì²é¹¤³ÌÄ£¿é ...
+"%PYEXE%" -c "import sys; sys.path.insert(0, r'%CD%'); import marcospider.uia_board, marcospider.solver, marcospider.cli" >nul 2>"%ERRLOG%"
+if errorlevel 1 (
+    echo.
+    echo [x] ¹¤³ÌÄ£¿éµ¼ÈëÊ§°Ü£¬´íÎóÐÅÏ¢£º
+    echo -------------------------------------------
+    type "%ERRLOG%"
+    echo -------------------------------------------
+    pause
+    exit /b 1
+)
+
+if defined LIVE_HINT_CHECK_ONLY (
+    echo [4/4] ×Ô¼ìÍ¨¹ý£¬°´ LIVE_HINT_CHECK_ONLY ÒªÇó²»Æô¶¯´°¿Ú¡£
+    endlocal
+    exit /b 0
+)
+
+echo [4/4] Æô¶¯ÊµÊ±½¨ÒéÐü¸¡´° ...
+echo     ÈôÖ½ÅÆ´°¿ÚÃ»¿ª£¬Ðü¸¡´°»áÌáÊ¾"Ã»ÕÒµ½Ö½ÅÆ´°¿Ú"£¬°ÑÖ½ÅÆ¿ªµ½Ç°Ì¨¼´¿É¡£
+type nul > "%ERRLOG%"
+
+if defined PYWEXE (
+    start "" "%PYWEXE%" "%CD%\tools\live_hint.py" %* 2>"%ERRLOG%"
+) else (
+    start "" "%PYEXE%" "%CD%\tools\live_hint.py" %*
+)
+
+rem µÈÁ½Ãë¿´ÊÇ·ñÃëÍË£¬ÃëÍË¾Í°ÑÔ­Òò´ò³öÀ´£¬²»ÈÃ´°¿ÚÄ¬Ä¬ÏûÊ§
+rem ÓÃ ping ´úÌæ timeout£ºtimeout ÔÚÎÞ½»»¥¿ØÖÆÌ¨Ê±»á×èÈû
+ping -n 3 127.0.0.1 >nul 2>nul
+for %%F in ("%ERRLOG%") do (
+    if %%~zF GTR 0 (
+        echo.
+        echo [x] Ðü¸¡´°Æô¶¯Ê§°Ü£¬´íÎóÐÅÏ¢£º
+        echo -------------------------------------------
+        type "%ERRLOG%"
+        echo -------------------------------------------
+        pause
+        endlocal
+        exit /b 1
+    )
+)
+
+endlocal
+exit /b 0
